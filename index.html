@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Parkour_Dash</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  :root{
+    --game-width:700px;
+    --game-height:260px;
+    --ground-y:200px;
+    --char-size:40px;
+  }
+  html,body{height:100%;margin:0}
+  body{
+    display:flex;align-items:center;justify-content:center;
+    background:#071022;color:#fff;font-family:Segoe UI, Tahoma, sans-serif;
+    user-select:none;padding:18px;
+  }
+  #ui { width:var(--game-width); max-width:100%; text-align:center; }
+  #controls { display:flex; gap:8px; align-items:center; justify-content:center; margin-bottom:8px; flex-wrap:wrap; }
+  select, button, input { padding:8px 12px; font-size:14px; border-radius:6px; border:0; cursor:pointer; }
+  #game{
+    width:var(--game-width); height:var(--game-height); position:relative; margin:0 auto;
+    overflow:hidden; border-radius:10px; background:linear-gradient(180deg,#002b4a,#004b7a);
+    box-shadow:0 12px 40px rgba(0,0,0,0.6); border:4px solid rgba(255,255,255,0.04);
+  }
+  /* Character (sqare) */
+  #character{
+    width:var(--char-size); height:var(--char-size); position:absolute; left:50px; top:var(--ground-y);
+    box-sizing:border-box; background:#FFB86B; border:3px solid #fff; z-index:60; transform-origin:center;
+    display:flex; align-items:center; justify-content:center; font-weight:700; color:#000;
+    font-family:Segoe UI, Tahoma, sans-serif; user-select:none;
+  }
+  .spike{ width:30px; position:absolute; background:#ff4d4d; clip-path:polygon(50% 0%,0% 100%,100% 100%); z-index:40; }
+  .platform{ position:absolute; background:#4cd97b; height:12px; z-index:55; border-radius:4px; box-shadow:0 6px 14px rgba(0,0,0,0.35); }
+  #finish{ width:12px; height:100%; background:#fff; position:absolute; top:0; z-index:70; }
+  #overlay{ position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,0.85); z-index:300; color:#b6ffb0; text-align:center; padding:12px; }
+  #overlay h3{ margin:0 0 8px 0; font-size:20px; }
+  #hud { display:flex; justify-content:space-between; align-items:center; margin-top:8px; color:#cfefff; font-size:14px; }
+  .small { font-size:13px; color:#9fd6ff; }
+  .music-controls { display:flex; gap:8px; align-items:center; }
+  /* Customization modal */
+  #customModal {
+    position: absolute;
+    left: 50%;
+    top: 8px;
+    transform: translateX(-50%);
+    width: 360px;
+    max-width: 92%;
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    border-radius:10px;
+    padding:12px;
+    box-shadow:0 10px 30px rgba(0,0,0,0.6);
+    z-index:500;
+    display:none;
+    color:#eafcff;
+  }
+  #customModal h4 { margin:0 0 8px 0; font-size:16px; text-align:center; letter-spacing:0.6px; }
+  .row { display:flex; align-items:center; gap:8px; margin:8px 0; }
+  .row label { width:120px; text-align:left; font-size:13px; color:#cfefff; }
+  .previewBox {
+    width:80px; height:80px; border:2px dashed rgba(255,255,255,0.08);
+    display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.12);
+    border-radius:8px;
+  }
+  .controlActions { display:flex; gap:8px; justify-content:flex-end; margin-top:10px; }
+  .smallBtn { padding:8px 10px; font-size:13px; border-radius:6px; border:0; cursor:pointer; }
+  .saveBtn { background:#00b894; color:#fff; }
+  .cancelBtn { background:#2f3b45; color:#fff; }
+  .resetBtn { background:#ff6b6b; color:#fff; }
+  @media (max-width:480px) { #customModal { left:50%; top:6px; transform:translateX(-50%); } .row { flex-direction:column; align-items:flex-start; } .row label { width:100%; } }
+</style>
+</head>
+<body>
+  <div id="ui">
+    <div id="controls">
+      <label class="small">Level</label>
+      <select id="levelSelect"></select>
+      <button id="startBtn">Start Level</button>
+      <button id="restartBtn">Restart</button>
+      <button id="nextBtn">Next Level</button>
+
+      <div class="music-controls" style="margin-left:8px;">
+        <button id="muteBtn">Mute</button>
+        <label class="small" style="margin-left:6px">Volume</label>
+        <input id="volumeSlider" type="range" min="0" max="1" step="0.01" value="0.65" />
+      </div>
+    </div>
+
+    <h2 style="margin:6px 0 10px">Parkour_Dash</h2>
+
+    <!-- Customization modal (title in caps as requested) -->
+    <div id="customModal" role="dialog" aria-hidden="true" aria-label="SQUARE CUSTOMIZATION">
+      <h4>SQUARE CUSTOMIZATION</h4>
+
+      <div class="row">
+        <label>Preview</label>
+        <div class="previewBox">
+          <div id="previewSquare" style="width:56px;height:56px;background:#FFB86B;border:3px solid rgba(255,255,255,0.9);border-radius:4px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#000;font-size:20px;">:-)</div>
+        </div>
+      </div>
+
+      <div class="row">
+        <label for="sqColor">Fill color</label>
+        <input id="sqColor" type="color" value="#FFB86B" />
+      </div>
+
+      <div class="row">
+        <label for="sqEmote">Emoticon</label>
+        <select id="sqEmote" aria-label="Choose emoticon">
+          <option value="">None</option>
+          <option value=":-)">:-)</option>
+          <option value=":)">:)</option>
+          <option value=":-("> :-(</option>
+          <option value=":("> :(</option>
+          <option value=":|\\">:|\</option>
+        </select>
+      </div>
+
+      <div class="controlActions">
+        <button id="resetSquare" class="smallBtn resetBtn">Reset</button>
+        <button id="cancelSquare" class="smallBtn cancelBtn">Cancel</button>
+        <button id="saveSquare" class="smallBtn saveBtn">Save</button>
+      </div>
+    </div>
+
+    <div id="game" aria-hidden="false">
+      <div id="character" aria-label="player"></div>
+      <div id="overlay" role="dialog" aria-hidden="true">
+        <div>
+          <h3 id="overlayTitle">Parkour_Dash</h3>
+          <div id="overlayMsg" style="margin-bottom:12px"></div>
+          <button id="overlayBtn" style="padding:10px 16px;border-radius:8px;border:0;background:#00b894;color:#fff;cursor:pointer">Continue</button>
+        </div>
+      </div>
+      <div id="finish" aria-label="finish-line"></div>
+    </div>
+
+    <div id="hud">
+      <div><strong>Level:</strong> <span id="levelLabel">—</span></div>
+      <div><strong>Status:</strong> <span id="statusLabel">Ready</span></div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // Customization elements
+  const customModal = document.getElementById('customModal');
+  const previewSquare = document.getElementById('previewSquare');
+  const sqColor = document.getElementById('sqColor');
+  const sqEmote = document.getElementById('sqEmote');
+  const saveSquare = document.getElementById('saveSquare');
+  const cancelSquare = document.getElementById('cancelSquare');
+  const resetSquare = document.getElementById('resetSquare');
+
+  // Other UI elements
+  const levelSelect = document.getElementById('levelSelect');
+  const startBtn = document.getElementById('startBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const levelLabel = document.getElementById('levelLabel');
+  const statusLabel = document.getElementById('statusLabel');
+  const game = document.getElementById('game');
+  const characterEl = document.getElementById('character');
+  const finishEl = document.getElementById('finish');
+  const overlay = document.getElementById('overlay');
+  const overlayTitle = document.getElementById('overlayTitle');
+  const overlayMsg = document.getElementById('overlayMsg');
+  const overlayBtn = document.getElementById('overlayBtn');
+  const muteBtn = document.getElementById('muteBtn');
+  const volumeSlider = document.getElementById('volumeSlider');
+
+  // Constants and levels
+  const CHAR_W = 40, CHAR_H = 40;
+  const GROUND_Y = 200;
+  const GRAVITY = 1600;
+  const JUMP_IMPULSE = -640;
+
+  const LEVELS = [
+    { id:1, name:'Training Run', duration:60000, speedBias:1.6, platformCount:6, spikes:5, gapMult:[1.25,1.6] },
+    { id:2, name:'Easy Flow', duration:70000, speedBias:1.9, platformCount:8, spikes:5, gapMult:[1.3,1.8] },
+    { id:3, name:'Rhythm', duration:80000, speedBias:2.2, platformCount:9, spikes:5, gapMult:[1.4,1.9] },
+    { id:4, name:'Bouncy', duration:70000, speedBias:2.6, platformCount:10, spikes:5, gapMult:[1.3,2.0] },
+    { id:5, name:'Tight Gaps', duration:90000, speedBias:3.0, platformCount:11, spikes:5, gapMult:[1.25,1.6] },
+    { id:6, name:'Spike Gauntlet', duration:90000, speedBias:3.4, platformCount:9, spikes:5, gapMult:[1.6,2.4] },
+    { id:7, name:'High Jump', duration:80000, speedBias:3.6, platformCount:8, spikes:5, gapMult:[1.5,2.2] },
+    { id:8, name:'Rush', duration:70000, speedBias:4.0, platformCount:7, spikes:5, gapMult:[1.25,1.8] },
+    { id:9, name:'Endurance', duration:120000, speedBias:2.8, platformCount:12, spikes:5, gapMult:[1.4,2.6] },
+    { id:10, name:'Nightmare', duration:90000, speedBias:4.5, platformCount:14, spikes:5, gapMult:[1.25,3.0] }
+  ];
+
+  // Fill level selector
+  LEVELS.forEach(l => {
+    const opt = document.createElement('option');
+    opt.value = l.id;
+    opt.textContent = `${l.id}. ${l.name}`;
+    levelSelect.appendChild(opt);
+  });
+
+  // Game state
+  let currentLevel = LEVELS[0];
+  let track = [];
+  let y = GROUND_Y, vy = 0;
+  let lastTime = null, raf = null;
+  let gameEnded = false;
+
+  // Music placeholders (kept functional)
+  let audioCtx = null, masterGain = null, musicNodes = [], musicTimer = null, isMuted = false;
+  const MUSIC_PRESETS = {
+    1: { tempo: 70, root: 48, chords: [[0,4,7],[2,5,9]], arp:[0,2,4,2], drumPattern:[1,0,0,0] },
+    2: { tempo: 85, root: 50, chords: [[0,3,7],[0,5,9]], arp:[0,3,5,3], drumPattern:[1,0,1,0] },
+    3: { tempo: 100, root: 52, chords: [[0,4,7],[4,7,11]], arp:[0,2,4,7], drumPattern:[1,0,1,0] },
+    4: { tempo: 110, root: 55, chords: [[0,5,9],[2,6,9]], arp:[0,4,7,4], drumPattern:[1,0,1,1] },
+    5: { tempo: 120, root: 50, chords: [[0,3,5],[0,4,7]], arp:[0,1,3,5], drumPattern:[1,1,0,1] },
+    6: { tempo: 130, root: 48, chords: [[0,5,7],[7,10,14]], arp:[0,5,7,5], drumPattern:[1,0,1,1] },
+    7: { tempo: 95, root: 57, chords: [[0,3,6],[0,4,7]], arp:[0,3,6,3], drumPattern:[1,0,0,1] },
+    8: { tempo: 140, root: 50, chords: [[0,4,7],[2,5,9]], arp:[0,2,5,7], drumPattern:[1,0,1,0] },
+    9: { tempo: 80, root: 45, chords: [[0,4,5],[0,5,9]], arp:[0,4,5,4], drumPattern:[1,0,0,0] },
+    10:{ tempo: 150, root: 48, chords: [[0,7,10],[5,9,12]], arp:[0,7,5,3], drumPattern:[1,1,0,1] }
+  };
+
+  // --- Simple audio helpers (kept from previous) ---
+  function ensureAudio() {
+    if (audioCtx) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = parseFloat(volumeSlider.value);
+    masterGain.connect(audioCtx.destination);
+  }
+  function stopMusic() {
+    if (!audioCtx) return;
+    if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+    musicNodes.forEach(n => {
+      try { if (n.osc) n.osc.stop(); if (n.src) n.src.stop(); } catch(e) {}
+    });
+    musicNodes = [];
+  }
+  function playVoice(time, midi, duration, opts = {}) {
+    if (!audioCtx || isMuted) return;
+    const { type='sawtooth', gain=0.12, attack=0.01, release=0.2, detune=0, pan=0, cutoff=1200 } = opts;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    const filter = audioCtx.createBiquadFilter();
+    const panner = audioCtx.createStereoPanner();
+    osc.type = type;
+    osc.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+    osc.detune.value = detune;
+    filter.type = 'lowpass';
+    filter.frequency.value = cutoff;
+    g.gain.value = 0;
+    panner.pan.value = pan;
+    osc.connect(filter);
+    filter.connect(g);
+    g.connect(panner);
+    panner.connect(masterGain);
+    const t0 = Math.max(audioCtx.currentTime, time);
+    g.gain.cancelScheduledValues(t0);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(gain, t0 + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration + release);
+    osc.start(t0);
+    osc.stop(t0 + duration + release + 0.05);
+    musicNodes.push({ osc, g, panner, filter });
+  }
+  function playKick(time, length=0.18) {
+    if (!audioCtx || isMuted) return;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    const filter = audioCtx.createBiquadFilter();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(150, time);
+    osc.frequency.exponentialRampToValueAtTime(40, time + length * 0.9);
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.exponentialRampToValueAtTime(0.9, time + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + length);
+    filter.type = 'lowpass';
+    filter.frequency.value = 1200;
+    osc.connect(filter);
+    filter.connect(g);
+    g.connect(masterGain);
+    osc.start(time);
+    osc.stop(time + length + 0.02);
+    musicNodes.push({ osc, g, filter });
+  }
+  function playHat(time, length=0.08) {
+    if (!audioCtx || isMuted) return;
+    const bufferSize = audioCtx.sampleRate * length;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.6));
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer;
+    const g = audioCtx.createGain();
+    g.gain.value = 0.12;
+    const hp = audioCtx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 5000;
+    src.connect(hp);
+    hp.connect(g);
+    g.connect(masterGain);
+    src.start(time);
+    musicNodes.push({ src, g, hp });
+  }
+  function startMusicForLevel(levelId) {
+    stopMusic();
+    ensureAudio();
+    const preset = MUSIC_PRESETS[levelId] || MUSIC_PRESETS[1];
+    const tempo = preset.tempo;
+    const beat = 60 / tempo;
+    let step = 0;
+    musicTimer = setInterval(() => {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime + 0.02;
+      const chord = preset.chords[step % preset.chords.length];
+      chord.forEach((interval, i) => {
+        playVoice(now, preset.root + interval, 1.2, { type:'sawtooth', gain:0.06, attack:0.08, release:0.6, detune: (i===0?0:-6), pan: (i-1)*0.25, cutoff:1200 });
+      });
+      const arpPattern = preset.arp || [0,2,4,2];
+      arpPattern.forEach((a, idx) => {
+        playVoice(now + idx * (beat * 0.18), preset.root + a, 0.18, { type:'triangle', gain:0.09, attack:0.005, release:0.12, detune:0, pan: (idx%2?0.2:-0.2), cutoff:2500 });
+      });
+      playVoice(now, preset.root - 12, 0.6, { type:'sawtooth', gain:0.12, attack:0.01, release:0.3, detune:-2, pan:0, cutoff:800 });
+      const drumPattern = preset.drumPattern || [1,0,1,0];
+      drumPattern.forEach((d, i) => {
+        if (d) {
+          playKick(now + i * (beat * 0.5), 0.18);
+          playHat(now + i * (beat * 0.5) + 0.08, 0.06);
+        } else {
+          playHat(now + i * (beat * 0.5) + 0.12, 0.04);
+        }
+      });
+      step++;
+    }, (beat * 1000) * 0.9);
+  }
+
+  muteBtn.addEventListener('click', () => {
+    isMuted = !isMuted;
+    muteBtn.textContent = isMuted ? 'Unmute' : 'Mute';
+    if (!masterGain) return;
+    masterGain.gain.value = isMuted ? 0 : parseFloat(volumeSlider.value);
+  });
+  volumeSlider.addEventListener('input', () => {
+    if (!masterGain) return;
+    if (!isMuted) masterGain.gain.value = parseFloat(volumeSlider.value);
+  });
+
+  // --- Gameplay core ---
+  function el(tag, cls){ const d=document.createElement(tag); if(cls) d.className=cls; return d; }
+  function clearTrack(){ for(const o of track) if(o.el && o.el.parentNode===game) game.removeChild(o.el); track = []; }
+  function rectsOverlap(ax,ay,aw,ah,bx,by,bw,bh){ return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by; }
+
+  function generateLevelInternal(level){
+    clearTrack();
+    y = GROUND_Y; vy = 0;
+    const { duration, speedBias, platformCount, spikes, gapMult } = level;
+    let cursor = 700;
+    const provisionalFinish = cursor + platformCount * 300 + 600;
+    const distance = provisionalFinish - (50 + CHAR_W);
+    let provisionalSpeed = (distance / (duration/1000)) * speedBias;
+    const t_air = (2 * Math.abs(JUMP_IMPULSE)) / GRAVITY;
+    const horizontalJump = Math.max(100, provisionalSpeed * t_air);
+
+    for(let i=0;i<platformCount;i++){
+      const mult = gapMult[0] + Math.random()*(gapMult[1]-gapMult[0]);
+      let gap = Math.round(horizontalJump * mult);
+      gap = Math.max(60, Math.min(gap, 1000));
+      cursor += gap;
+
+      const pw = 90 + Math.floor(Math.random()*120);
+      const py = 100 + Math.floor(Math.random()*80);
+      const pEl = el('div','platform');
+      pEl.style.width = pw+'px';
+      pEl.style.left = cursor+'px';
+      pEl.style.top = py+'px';
+      game.appendChild(pEl);
+      const pObj = { type:'platform', x:cursor, w:pw, h:12, y:py, el:pEl };
+      track.push(pObj);
+
+      const spikeW = 30;
+      const spacing = pw / (spikes + 1);
+      for(let s=1;s<=spikes;s++){
+        const sx = Math.round(cursor + spacing*s - spikeW/2);
+        const sh = 26 + Math.floor(Math.random()*10);
+        const sEl = el('div','spike');
+        sEl.style.width = spikeW+'px';
+        sEl.style.height = sh+'px';
+        const sy = GROUND_Y + (CHAR_H - sh) + 6;
+        sEl.style.left = sx+'px';
+        sEl.style.top = sy+'px';
+        game.appendChild(sEl);
+        track.push({ type:'spike', x:sx, w:spikeW, h:sh, y:sy, el:sEl, parentPlatform:pObj });
+      }
+
+      cursor += 20 + Math.random()*60;
+    }
+
+    const finishX = cursor + 420;
+    finishEl.style.left = finishX + 'px';
+    track.push({ type:'finish', x:finishX, w:12, h:300, y:0, el:finishEl });
+
+    const finalDistance = finishX - (50 + CHAR_W);
+    let finalSpeed = (finalDistance / (duration/1000)) * speedBias;
+    track._speed = Math.max(260, finalSpeed);
+
+    levelLabel.textContent = `${level.id}. ${level.name}`;
+    statusLabel.textContent = 'Ready';
+  }
+
+  function doJump(){
+    ensureAudio();
+    if(gameEnded) return;
+    if(Math.abs(vy) < 1 && (Math.abs(y - GROUND_Y) < 4 || standingOnPlatform())){
+      vy = JUMP_IMPULSE;
+      characterEl.style.transform = `rotate(${Math.random()*360}deg)`;
+    }
+  }
+  window.addEventListener('keydown', e => { if(e.code==='Space'){ e.preventDefault(); doJump(); }});
+  window.addEventListener('mousedown', e => { if(e.button===0) doJump(); });
+  window.addEventListener('touchstart', () => doJump(), { passive:true });
+
+  function standingOnPlatform(){
+    const cx=50, cy=y, cw=CHAR_W, ch=CHAR_H;
+    for(const o of track) if(o.type==='platform'){
+      if(cx+cw > o.x+2 && cx < o.x+o.w-2){
+        const charBottom = cy+ch;
+        if(Math.abs(charBottom - o.y) < 4) return true;
+      }
+    }
+    return false;
+  }
+
+  function sweptPlatformChecks(prevY, prevXs){
+    const cx=50, cw=CHAR_W;
+    const prevTop = prevY, curTop = y;
+    const prevBottom = prevY + CHAR_H, curBottom = y + CHAR_H;
+    for(let i=0;i<track.length;i++){
+      const obj = track[i];
+      if(obj.type !== 'platform') continue;
+      const pw = obj.w, py = obj.y;
+      const prevX = prevXs[i], curX = obj.x;
+      const horizPrev = (cx + cw > prevX + 2) && (cx < prevX + pw - 2);
+      const horizCur  = (cx + cw > curX + 2)  && (cx < curX + pw - 2);
+      const platformBottom = py + obj.h;
+      const crossedFromBelow = (prevTop >= platformBottom && curTop <= platformBottom);
+      if((horizPrev || horizCur) && crossedFromBelow) { return {type:'head'}; }
+      const platformTop = py;
+      const crossedFromAbove = (prevBottom <= platformTop && curBottom >= platformTop);
+      if((horizPrev || horizCur) && crossedFromAbove) { y = platformTop - CHAR_H; vy = 0; return {type:'land'}; }
+    }
+    return {type:'none'};
+  }
+
+  function checkSideCollisions(){
+    const cx=50, cy=y, cw=CHAR_W, ch=CHAR_H;
+    for(const obj of track) if(obj.type==='platform'){
+      if(rectsOverlap(cx,cy,cw,ch,obj.x,obj.y,obj.w,obj.h)){
+        const charBottom = cy + ch;
+        if(Math.abs(charBottom - obj.y) < 4) continue;
+        const platformBottom = obj.y + obj.h;
+        if(Math.abs(cy - platformBottom) < 4) continue;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function loop(ts){
+    if(!lastTime) lastTime = ts;
+    const dt = (ts - lastTime)/1000;
+    lastTime = ts;
+    if(!gameEnded){
+      const prevY = y;
+      const prevXs = track.map(o => o.x);
+
+      vy += GRAVITY * dt;
+      y += vy * dt;
+      if(y > GROUND_Y){ y = GROUND_Y; vy = 0; }
+
+      const res = sweptPlatformChecks(prevY, prevXs);
+      if(res.type === 'head'){ onHit('Head hit'); return; }
+
+      characterEl.style.top = y + 'px';
+
+      const speed = track._speed || 300;
+      for(let i=0;i<track.length;i++){
+        const obj = track[i];
+        obj.x -= speed * dt;
+        if(obj.el) obj.el.style.left = obj.x + 'px';
+      }
+
+      if(checkSideCollisions()){ onHit('Side hit'); return; }
+
+      const cx=50, cy=y, cw=CHAR_W, ch=CHAR_H;
+      for(const obj of track) if(obj.type==='spike'){
+        const parent = obj.parentPlatform;
+        let blocked = false;
+        if(parent){
+          const px = parent.x, pw = parent.w, py = parent.y;
+          const charBottom = cy + ch;
+          if((cx + cw > px + 2) && (cx < px + pw - 2) && Math.abs(charBottom - py) < 4) blocked = true;
+        }
+        if(blocked) continue;
+        if(rectsOverlap(cx,cy,cw,ch,obj.x,obj.y,obj.w,obj.h)){ onHit('Spike'); return; }
+      }
+
+      const finishObj = track.find(t => t.type==='finish');
+      if(finishObj && (50 + CHAR_W) >= finishObj.x){ onWin(); return; }
+    }
+    raf = requestAnimationFrame(loop);
+  }
+
+  function onHit(reason){
+    statusLabel.textContent = 'Hit: ' + reason;
+    gameFlash();
+    gameEnded = true;
+    stopMusic();
+    setTimeout(()=>{ startLevel(currentLevel); }, 220);
+  }
+
+  function onWin(){
+    gameEnded = true;
+    statusLabel.textContent = 'Level Complete';
+    overlayTitle.textContent = 'Parkour_Dash — Victory';
+    overlayMsg.textContent = `You completed ${currentLevel.id}. ${currentLevel.name}`;
+    overlay.style.display = 'flex';
+    overlay.setAttribute('aria-hidden','false');
+    stopMusic();
+  }
+
+  overlayBtn.addEventListener('click', ()=> {
+    overlay.style.display = 'none';
+    overlay.setAttribute('aria-hidden','true');
+    const idx = LEVELS.findIndex(l=>l.id===currentLevel.id);
+    if(idx < LEVELS.length - 1){
+      const next = LEVELS[idx+1];
+      levelSelect.value = next.id;
+      startLevel(next);
+    } else {
+      startLevel(currentLevel);
+    }
+  });
+
+  function gameFlash(){
+    const s = loadSquareSettings();
+    characterEl.style.backgroundColor = '#ff4d4d';
+    setTimeout(()=> {
+      characterEl.style.backgroundColor = s.color || '#FFB86B';
+      characterEl.textContent = s.emote || '';
+    }, 180);
+  }
+
+  function startLevel(level){
+    if(raf) cancelAnimationFrame(raf);
+    lastTime = null;
+    gameEnded = false;
+    currentLevel = level;
+    generateLevelInternal(level);
+    statusLabel.textContent = 'Playing';
+    characterEl.style.top = GROUND_Y + 'px';
+    characterEl.style.transform = 'rotate(0deg)';
+    ensureAudio();
+    startMusicForLevel(level.id);
+    applySquareSettings(loadSquareSettings());
+    raf = requestAnimationFrame(loop);
+  }
+
+  // UI handlers
+  startBtn.addEventListener('click', ()=> {
+    const id = parseInt(levelSelect.value,10);
+    const lvl = LEVELS.find(l=>l.id===id);
+    if(lvl) startLevel(lvl);
+  });
+  restartBtn.addEventListener('click', ()=> startLevel(currentLevel));
+  nextBtn.addEventListener('click', ()=> {
+    const idx = LEVELS.findIndex(l=>l.id===currentLevel.id);
+    const next = LEVELS[(idx+1) % LEVELS.length];
+    levelSelect.value = next.id;
+    startLevel(next);
+  });
+
+  // --- Customization behavior (color + emoticon) ---
+  const DEFAULT_SQ = { color: '#FFB86B', emote: ':-)' };
+
+  function loadSquareSettings() {
+    try {
+      const raw = localStorage.getItem('parkour_dash_sq');
+      if (!raw) return { ...DEFAULT_SQ };
+      const parsed = JSON.parse(raw);
+      return { ...DEFAULT_SQ, ...parsed };
+    } catch (e) {
+      return { ...DEFAULT_SQ };
+    }
+  }
+  function saveSquareSettings(settings) {
+    try { localStorage.setItem('parkour_dash_sq', JSON.stringify(settings)); } catch(e) {}
+  }
+  function applySquareSettings(settings) {
+    // Only change color and emoticon as requested
+    characterEl.style.background = settings.color;
+    // set emoticon text centered on the square
+    characterEl.textContent = settings.emote || '';
+    // font size tuned to square size (var --char-size)
+    characterEl.style.fontSize = '18px';
+  }
+
+  // Open customization modal
+  function openCustomization() {
+    const s = loadSquareSettings();
+    sqColor.value = s.color;
+    sqEmote.value = s.emote || '';
+    previewSquare.style.background = s.color;
+    previewSquare.textContent = s.emote || '';
+    customModal.style.display = 'block';
+    customModal.setAttribute('aria-hidden', 'false');
+  }
+
+  // Close modal
+  function closeCustomization() {
+    customModal.style.display = 'none';
+    customModal.setAttribute('aria-hidden', 'true');
+  }
+
+  // Reset to default in modal (does not save)
+  function resetCustomizationInModal() {
+    sqColor.value = DEFAULT_SQ.color;
+    sqEmote.value = DEFAULT_SQ.emote;
+    previewSquare.style.background = DEFAULT_SQ.color;
+    previewSquare.textContent = DEFAULT_SQ.emote;
+  }
+
+  // Wire up customization events
+  sqColor.addEventListener('input', () => {
+    previewSquare.style.background = sqColor.value;
+  });
+  sqEmote.addEventListener('change', () => {
+    // show emoticon in preview; if value contains backslash sequence, display literally
+    previewSquare.textContent = sqEmote.value || '';
+  });
+
+  saveSquare.addEventListener('click', () => {
+    const settings = { color: sqColor.value, emote: sqEmote.value || '' };
+    saveSquareSettings(settings);
+    applySquareSettings(settings);
+    closeCustomization();
+  });
+
+  cancelSquare.addEventListener('click', () => closeCustomization());
+  resetSquare.addEventListener('click', () => resetCustomizationInModal());
+
+  // Add the customization button to controls (ALL CAPS label)
+  const customBtn = document.createElement('button');
+  customBtn.textContent = 'SQUARE CUSTOMIZATION';
+  customBtn.title = 'Customize your square color and emoticon';
+  customBtn.addEventListener('click', openCustomization);
+  const controls = document.querySelector('#controls');
+  controls.insertBefore(customBtn, controls.children[controls.children.length - 1]);
+
+  // Apply saved settings on load
+  applySquareSettings(loadSquareSettings());
+
+  // Initialize default
+  levelSelect.value = LEVELS[0].id;
+  currentLevel = LEVELS[0];
+  generateLevelInternal(currentLevel);
+  statusLabel.textContent = 'Ready';
+})();
+</script>
+</body>
+</html>
